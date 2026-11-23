@@ -1,6 +1,6 @@
 # Downloads
 
-**9 app downloads** as of 2026-11-16 (+6 since 2026-11-14).
+**10 app downloads** as of 2026-11-23 (+1 since 2026-11-16).
 
 Counted from the APK files on the [Releases page](https://github.com/controlclips/ClipCaptions/releases), which is where Orion Store
 and people installing by hand download the app from. Updated every Monday.
@@ -12,12 +12,13 @@ and people installing by hand download the app from. Updated every Monday.
 
 | Version | Released | Downloads |
 |---|---|---:|
-| 6.6 | 2026-11-13 | 9 |
+| 6.6 | 2026-11-13 | 10 |
 
 ## Week by week
 
 | Date | Total downloads |
 |---|---:|
+| 2026-11-23 | 10 |
 | 2026-11-16 | 9 |
 | 2026-11-14 | 3 |
 | 2026-11-13 | 0 |

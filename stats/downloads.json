@@ -11,13 +11,17 @@
   {
    "date": "2026-11-16",
    "total": 9
+  },
+  {
+   "date": "2026-11-23",
+   "total": 10
   }
  ],
  "versions": {
   "6.6": {
    "builds": {
     "v6.6-build23": 3,
-    "v6.6-build24": 6
+    "v6.6-build24": 7
    },
    "published": "2026-11-13"
   }
