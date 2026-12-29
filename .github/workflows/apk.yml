@@ -8,19 +8,19 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 jobs:
   copy:
     runs-on: ubuntu-latest
     steps:
-      - name: Download the newest release's APK
+      # A test build from a branch isn't on the Releases page: take it from that build's Artifacts.
+      - name: Download the test build's APK
         env:
           GH_TOKEN: ${{ github.token }}
+          RUN: "52598155316" # Clip Captions 6.7, branch v6.7
         run: |
-          # The newest app build, test builds (pre-releases) included; never the "models" release.
-          tag=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 20 --json tagName \
-            --jq '[.[] | select(.tagName != "models")][0].tagName')
-          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir apk
+          gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --name ClipCaptions-apk --dir apk
           ls -l apk
 
       - name: Put it on the apk branch
