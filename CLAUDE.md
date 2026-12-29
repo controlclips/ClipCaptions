@@ -32,14 +32,15 @@ plus native code (whisper.cpp in C/C++, Mozilla's translator in Rust). Public re
     with the pieces just before it and swaps that in (`CaptionService.joinPiece`, `CaptionOverlay.mergeLines`).
     Punctuation is only a hint: Whisper full-stops nearly every piece.
   - `MozTranslate.kt` (JNI + picks the i8mm or plain-NEON library from /proc/cpuinfo; `MozEngines` loads pairs on one thread), `MozModels.kt` (routes via English, downloads from the repo's `models` release first, Mozilla's CDN second), `MozCatalogue.kt` (pairs Mozilla publishes).
-  - `CaptionOverlay.kt`, `PhraseBook.kt`/`PhrasesActivity.kt` (☆ saved phrases), `SetupActivity.kt` (first-time guide), `Diagnostics.kt` (crash saver, Report a problem → GitHub issue).
+  - `CaptionOverlay.kt`, `PhraseBook.kt`/`PhrasesActivity.kt` (☆ saved phrases, with a backup file; late translations are filled in by `PhraseBook.fillTranslation`), `Practice.kt` (pure logic, in logic-tests)/`PracticeActivity.kt` (flashcards), `PhraseSpeaker.kt` (offline text-to-speech voices only), `SetupActivity.kt` (first-time guide), `Diagnostics.kt` (crash saver, Report a problem → GitHub issue).
 - `ClipCaptions/whisperfast/` second whisper build for ARMv8.2 dotprod phones.
 - `ClipCaptions/translator/` Rust JNI crate `cctranslate` wrapping vendored **fxtranslate 0.5.0** (MPL-2.0, `translator/fxtranslate`, changes listed in `CLIP_CAPTIONS_CHANGES.md`: `FXT_ARM_KERNEL=neon64` builds a plain-NEON kernel, because the stock aarch64 kernel needs i8mm and crashes older phones).
 - `ClipCaptions/branding/`, `fastlane/metadata/android/en-US/` logo, banner, store text.
 
 ## Build and release (GitHub Actions)
 
-- `.github/workflows/main.yml` runs on every push (not `models-request`/`stats-request`): builds the Rust translator
+- `.github/workflows/main.yml` runs on every push (not `models-request`/`stats-request`), but only
+  `main` publishes to Releases; other branches leave the APK in the run's Artifacts for testing. Builds the Rust translator
   with cargo-ndk (neon64 for arm64/armv7/x86_64 into `app/src/main/jniLibs`, plus
   `libcctranslate_i8mm.so`), then Gradle.
   - With secret `RELEASE_KEY_PASSWORD`: `assembleRelease` signed with `keystore/release.p12`
@@ -93,7 +94,10 @@ The history was rewritten on 14 November 2026 to remove the owner's name and Gma
 - Put the owner's real name, email, employer or location in commits, files, releases or issues.
 - Ship the stock fxtranslate aarch64 build alone (i8mm only: crashes phones without it).
 
-## Open items (as of 6.6, 14 November 2026)
+## Open items
+
+- Orion Store listed the app, then removed it on 21 December 2026 with 88 others (see
+  `removed-apps-2026-12-21.md` in RookieEnough/Orion-Data). Appeals go to Rookie on their Discord.
 
 - Released: signed 6.6 (v6.6-build24). First Orion Store request (issue #2924 on
   RookieEnough/Orion-Data, written by hand) was rejected as "malformed": requests must come from

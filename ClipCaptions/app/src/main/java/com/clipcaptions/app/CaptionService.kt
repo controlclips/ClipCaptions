@@ -391,6 +391,7 @@ class CaptionService : Service() {
             onClose = { stopSelf() },
             onScreenTouched = { switchLogic.onTouch(SystemClock.elapsedRealtime()) },
             onSave = { original, translated -> savePhrase(original, translated) },
+            onSavedChanged = { key, original, translated -> updatePhrase(key, original, translated) },
         )
         return try {
             box.show()
@@ -592,17 +593,39 @@ class CaptionService : Service() {
         main.post { overlay?.setHint("Captions stopped: $reason") }
     }
 
-    /** ☆ on the caption box: saves the words on screen with their translation. */
-    private fun savePhrase(original: String, translated: String?): Boolean {
+    /**
+     * ☆ on the caption box: saves the words on screen. If their translation isn't ready yet, it's filled
+     * in as soon as it is, even if you've swiped on by then. Returns the saved phrase's key, or null
+     * if it was already saved.
+     */
+    private fun savePhrase(original: String, translated: String?): Long? {
         val language = when {
             googleMode -> googleLanguage
             autoMode -> lastLanguage
             else -> sourceCode
         }
-        return PhraseBook.add(
+        val saved = PhraseBook.add(
             this,
             Phrase(original, translated, language, targetCode, System.currentTimeMillis()),
-        )
+        ) ?: return null
+        if (translated == null) fillPhrase(saved.savedAt, language)
+        return saved.savedAt
+    }
+
+    /** A sentence saved while it was still being spoken has grown: keep the whole of it. */
+    private fun updatePhrase(key: Long, original: String, translated: String?) {
+        var language = ""
+        PhraseBook.update(this, key) {
+            language = it.language
+            it.copy(original = original, translation = translated)
+        }
+        if (translated == null && language.isNotEmpty()) fillPhrase(key, language)
+    }
+
+    private fun fillPhrase(key: Long, language: String) {
+        if (language == targetCode || language !in readyLanguages) return // My phrases tries again later.
+        val tr = (if (googleMode || autoMode) translatorFor(language) else translator) ?: return
+        PhraseBook.fillTranslation(this, key, tr)
     }
 
     // ---- Google mode: the phone's own speech recognition ----

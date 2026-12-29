@@ -11,6 +11,7 @@ import android.provider.Settings
 import android.util.TypedValue
 import android.view.View
 import android.widget.Button
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -86,13 +87,30 @@ class SetupActivity : AppCompatActivity() {
 
     private fun showPage() {
         content.removeAllViews()
-        content.addView(TextView(this).apply {
-            text = "${page + 1} of 3"
-            typeface = resources.getFont(R.font.atkinson)
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-            textSize = 14f
-            setTextColor(getColor(R.color.cc_signal))
-        })
+        // Three bars showing how far through you are.
+        val steps = LinearLayout(this).apply { contentDescription = "Step ${page + 1} of 3" }
+        for (i in 0..2) {
+            val bar = View(this).apply {
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = dp(3f).toFloat()
+                    setColor(getColor(if (i <= page) R.color.cc_amber else R.color.cc_line))
+                }
+            }
+            steps.addView(bar, LinearLayout.LayoutParams(0, dp(6f), 1f).apply { if (i < 2) marginEnd = dp(6f) })
+        }
+        content.addView(steps, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        content.addView(
+            ImageView(this).apply {
+                setImageDrawable(getDrawable(if (page == 0) R.drawable.ic_play else if (page == 1) R.drawable.ic_volume else R.drawable.ic_star))
+                setColorFilter(getColor(R.color.cc_signal))
+                setBackgroundResource(R.drawable.bg_round_tint)
+                setPadding(dp(18f), dp(18f), dp(18f), dp(18f))
+            },
+            LinearLayout.LayoutParams(dp(72f), dp(72f)).apply {
+                topMargin = dp(28f)
+                bottomMargin = dp(8f)
+            },
+        )
         when (page) {
             0 -> welcome()
             1 -> permissions()
@@ -129,7 +147,7 @@ class SetupActivity : AppCompatActivity() {
         b.typeface = resources.getFont(R.font.atkinson)
         b.setTypeface(b.typeface, android.graphics.Typeface.BOLD)
         b.textSize = 16f
-        b.cornerRadius = dp(16f)
+        b.cornerRadius = dp(27f)
         b.setOnClickListener { onClick() }
         content.addView(b, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
             topMargin = dp(8f)
@@ -151,7 +169,7 @@ class SetupActivity : AppCompatActivity() {
                 "language, in a small box over the video.",
         )
         body("It works with AirPods and headphones, it's free, and nothing is recorded or uploaded.")
-        body("Tap ☆ on the caption box to save a phrase you want to learn.")
+        body("Tap ☆ on the caption box to save a phrase, then listen to it and practise it in the app.")
         spacer()
         button("Next") { next() }
     }

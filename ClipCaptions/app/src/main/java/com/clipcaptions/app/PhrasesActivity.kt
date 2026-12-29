@@ -9,79 +9,106 @@ import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
 import android.widget.BaseAdapter
-import android.widget.Button
-import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
-import com.google.android.material.button.MaterialButton
 import java.text.DateFormat
 import java.util.Date
 
-/** The phrases saved with ★ on the caption box: translation, words as heard, language and date. */
+/** The phrases saved with ☆ on the caption box: translation, words as heard, language and date. */
 class PhrasesActivity : AppCompatActivity() {
 
     private lateinit var heading: TextView
-    private lateinit var empty: TextView
+    private lateinit var note: View
+    private lateinit var actions: View
+    private lateinit var practise: View
+    private lateinit var empty: View
     private lateinit var list: ListView
-    private lateinit var share: Button
+    private lateinit var speaker: PhraseSpeaker
+    private val adapter = Adapter()
     private var phrases: List<Phrase> = emptyList()
+    private var filledIn = false
 
     private fun dp(value: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value, resources.displayMetrics).toInt()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(24f), dp(24f), dp(24f), dp(8f))
-        }
-        heading = TextView(this).apply {
-            typeface = resources.getFont(R.font.unbounded_bold)
-            textSize = 24f
-            setTextColor(getColor(R.color.cc_ink))
-        }
-        val note = TextView(this).apply {
-            text = "Tap ☆ on the caption box to save what's being said. Tap a phrase to copy or delete it."
-            setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium)
-            setPadding(0, dp(6f), 0, dp(10f))
-        }
-        share = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
-            text = "Share all"
-            setOnClickListener { shareAll() }
-        }
-        empty = TextView(this).apply {
-            text = "No phrases yet. While captions are on, tap ☆ on the caption box to save the words on screen."
-            setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyLarge)
-            setPadding(0, dp(24f), 0, 0)
-        }
-        list = ListView(this).apply {
-            dividerHeight = dp(1f)
-            setOnItemClickListener { _, _, position, _ -> choose(phrases[position]) }
-        }
-        root.addView(heading)
-        root.addView(note)
-        root.addView(share, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-        root.addView(empty)
-        root.addView(list, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-        setContentView(root)
-        padForSystemBars(root, dp(24f), dp(24f))
+        setContentView(R.layout.activity_phrases)
+        padForSystemBars(findViewById(R.id.root), dp(20f), dp(24f))
+        heading = findViewById(R.id.heading)
+        note = findViewById(R.id.note)
+        actions = findViewById(R.id.actions)
+        practise = findViewById(R.id.practise)
+        empty = findViewById(R.id.empty)
+        list = findViewById(R.id.list)
+        speaker = PhraseSpeaker(this)
+        list.adapter = adapter
+        list.setOnItemClickListener { _, _, position, _ -> choose(phrases[position]) }
+        practise.setOnClickListener { startActivity(Intent(this, PracticeActivity::class.java)) }
+        findViewById<View>(R.id.share).setOnClickListener { shareAll() }
     }
 
     override fun onResume() {
         super.onResume()
         refresh()
+        fillMissingTranslations()
+    }
+
+    override fun onStop() {
+        speaker.stop()
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        speaker.close()
+        // Give back the memory the translator used, unless captions are using it.
+        if (filledIn && !CaptionService.isRunning) MozEngines.releaseAll()
+        super.onDestroy()
     }
 
     private fun refresh() {
         phrases = PhraseBook.all(this)
-        heading.text = if (phrases.isEmpty()) "My phrases" else "My phrases (${phrases.size})"
-        empty.visibility = if (phrases.isEmpty()) View.VISIBLE else View.GONE
-        share.visibility = if (phrases.isEmpty()) View.GONE else View.VISIBLE
-        list.adapter = Adapter()
+        val none = phrases.isEmpty()
+        heading.text = getString(R.string.my_phrases)
+        empty.visibility = if (none) View.VISIBLE else View.GONE
+        note.visibility = if (none) View.GONE else View.VISIBLE
+        actions.visibility = if (none) View.GONE else View.VISIBLE
+        list.visibility = if (none) View.GONE else View.VISIBLE
+        practise.isEnabled = phrases.any { it.canPractise }
+        adapter.notifyDataSetChanged()
+    }
+
+    /** Phrases saved without a translation (older versions did this) get one, if it's on the phone. */
+    private fun fillMissingTranslations() {
+        val packs = TranslationPacks.known(this)
+        val translators = HashMap<String, CaptionTranslator?>()
+        val missing = phrases.filter { it.translation == null && it.language.isNotEmpty() && it.language != it.target }.take(50)
+        var waiting = 0
+        var changed = false
+        fun finished() {
+            if (waiting > 0) return
+            translators.values.forEach { it?.close() }
+            if (changed && !isDestroyed) refresh()
+        }
+        val ready = missing.mapNotNull { p ->
+            val tr = translators.getOrPut("${p.language}>${p.target}") { CaptionTranslator.create(this, p.language, p.target) }
+            // Never start a download from here.
+            val onPhone = tr != null && (tr.usesMozilla || listOf(p.language, p.target).all { it == "en" || it in packs })
+            if (tr != null && onPhone) p to tr else null
+        }
+        if (ready.isEmpty()) return finished()
+        filledIn = true
+        waiting = ready.size
+        for ((phrase, tr) in ready) {
+            PhraseBook.fillTranslation(this, phrase.savedAt, tr) { worked ->
+                changed = changed || worked
+                waiting--
+                finished()
+            }
+        }
     }
 
     private fun choose(phrase: Phrase) {
@@ -125,27 +152,17 @@ class PhrasesActivity : AppCompatActivity() {
 
         override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
             val p = phrases[position]
-            val row = LinearLayout(this@PhrasesActivity).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(0, dp(12f), 0, dp(12f))
-            }
+            val row = convertView ?: layoutInflater.inflate(R.layout.item_phrase, parent, false)
             val translated = !p.translation.isNullOrBlank() && p.translation != p.original
-            row.addView(TextView(this@PhrasesActivity).apply {
-                text = if (translated) p.translation else p.original
-                setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyLarge)
-            })
-            if (translated) {
-                row.addView(TextView(this@PhrasesActivity).apply {
-                    text = p.original
-                    setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium)
-                })
+            row.findViewById<TextView>(R.id.phraseMain).text = if (translated) p.translation else p.original
+            row.findViewById<TextView>(R.id.phraseOriginal).apply {
+                text = p.original
+                visibility = if (translated) View.VISIBLE else View.GONE
             }
-            row.addView(TextView(this@PhrasesActivity).apply {
-                val date = DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(p.savedAt))
-                text = "${Languages.nameFor(p.language)} · $date"
-                setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_LabelSmall)
-                setPadding(0, dp(4f), 0, 0)
-            })
+            val date = DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(p.savedAt))
+            val learned = if (p.step >= Practice.TOP_STEP) " · Learned" else ""
+            row.findViewById<TextView>(R.id.phraseInfo).text = "${Languages.nameFor(p.language)} · $date$learned"
+            row.findViewById<View>(R.id.phraseListen).setOnClickListener { speaker.speak(p.original, p.language) }
             return row
         }
     }

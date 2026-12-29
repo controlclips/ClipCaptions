@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="@color/cc_hero" />
-    <corners android:bottomLeftRadius="28dp" android:bottomRightRadius="28dp" />
+    <gradient android:angle="315" android:startColor="@color/cc_hero_end" android:endColor="@color/cc_hero" />
+    <corners android:bottomLeftRadius="32dp" android:bottomRightRadius="32dp" />
 </shape>

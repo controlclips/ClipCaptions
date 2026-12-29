@@ -22,12 +22,20 @@
     </style>
     <style name="CC.Text.Brand">
         <item name="android:fontFamily">@font/unbounded_bold</item>
+        <!-- Needed as well: the theme's fontFamily would otherwise win, and the name show in Atkinson. -->
+        <item name="fontFamily">@font/unbounded_bold</item>
         <item name="android:textColor">@color/cc_on_hero</item>
-        <item name="android:textSize">21sp</item>
+        <item name="android:textSize">20sp</item>
+    </style>
+    <style name="CC.Text.Title">
+        <item name="android:fontFamily">@font/unbounded_bold</item>
+        <item name="fontFamily">@font/unbounded_bold</item>
+        <item name="android:textSize">24sp</item>
     </style>
     <style name="CC.Text.Section">
-        <item name="android:textStyle">bold</item>
-        <item name="android:textSize">18sp</item>
+        <item name="android:fontFamily">@font/unbounded_bold</item>
+        <item name="fontFamily">@font/unbounded_bold</item>
+        <item name="android:textSize">15sp</item>
     </style>
     <style name="CC.Text.Strong">
         <item name="android:textStyle">bold</item>
@@ -42,12 +50,12 @@
     <style name="CC.Text.Label">
         <item name="android:textStyle">bold</item>
         <item name="android:textSize">10sp</item>
-        <item name="android:letterSpacing">0.08</item>
-        <item name="android:textColor">@color/cc_caption_dim</item>
+        <item name="android:letterSpacing">0.06</item>
+        <item name="android:textColor">@color/cc_amber</item>
     </style>
     <style name="CC.Card" parent="">
         <item name="android:background">@drawable/bg_card</item>
-        <item name="android:padding">16dp</item>
+        <item name="android:padding">18dp</item>
         <item name="android:layout_marginStart">16dp</item>
         <item name="android:layout_marginEnd">16dp</item>
         <item name="android:layout_marginBottom">10dp</item>

@@ -3,13 +3,18 @@
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item>
         <shape android:shape="rectangle">
-            <solid android:color="@color/cc_clip" />
-            <corners android:radius="16dp" />
+            <gradient android:angle="315" android:startColor="#7A5CFF" android:centerColor="#3F5FE8" android:endColor="#1F3FB5" />
+            <corners android:radius="22dp" />
         </shape>
     </item>
-    <item android:width="220dp" android:height="220dp" android:gravity="top|end" android:top="-90dp" android:right="-40dp">
+    <item android:width="230dp" android:height="230dp" android:gravity="top|end" android:top="-100dp" android:right="-50dp">
         <shape android:shape="oval">
-            <solid android:color="@color/cc_clip_glow" />
+            <solid android:color="#26FFFFFF" />
+        </shape>
+    </item>
+    <item android:width="120dp" android:height="120dp" android:gravity="top|start" android:top="-46dp" android:left="-34dp">
+        <shape android:shape="oval">
+            <solid android:color="#33FFC23D" />
         </shape>
     </item>
 </layer-list>

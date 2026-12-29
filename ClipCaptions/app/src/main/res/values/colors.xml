@@ -30,4 +30,6 @@
     <color name="cc_caption_dim">#99FFFFFF</color>
     <!-- Warnings, as text (caption amber, darkened for light screens) -->
     <color name="cc_warn">#8A5A00</color>
+    <!-- The lighter corner of the header -->
+    <color name="cc_hero_end">#26367F</color>
 </resources>

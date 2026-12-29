@@ -92,6 +92,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var status: TextView
     private lateinit var speedText: TextView
     private lateinit var phrasesCount: TextView
+    private lateinit var practiseCount: TextView
 
     private val io = Executors.newSingleThreadExecutor()
     private var busy = false
@@ -241,6 +242,8 @@ class MainActivity : AppCompatActivity() {
         status = findViewById(R.id.status)
         speedText = findViewById(R.id.speedText)
         phrasesCount = findViewById(R.id.phrasesCount)
+        practiseCount = findViewById(R.id.practiseCount)
+        findViewById<View>(R.id.practiseTile).setOnClickListener { startActivity(Intent(this, PracticeActivity::class.java)) }
         findViewById<View>(R.id.phrasesRow).setOnClickListener { startActivity(Intent(this, PhrasesActivity::class.java)) }
         modeGoogle.text = optionText(getString(R.string.mode_google_title), getString(R.string.mode_google_desc), getString(R.string.recommended))
         modeAuto.text = optionText(getString(R.string.mode_auto_title), getString(R.string.mode_auto_desc), null)
@@ -342,7 +345,13 @@ class MainActivity : AppCompatActivity() {
         }
         showSpeed()
         val saved = PhraseBook.count(this)
-        phrasesCount.text = if (saved == 0) "" else saved.toString()
+        val due = PhraseBook.due(this).size
+        phrasesCount.text = if (saved == 0) getString(R.string.phrases_none) else resources.getQuantityString(R.plurals.phrases_saved, saved, saved)
+        practiseCount.text = when {
+            due > 0 -> resources.getQuantityString(R.plurals.practise_ready, due, due)
+            PhraseBook.all(this).any { it.canPractise } -> getString(R.string.practise_done)
+            else -> getString(R.string.practise_none)
+        }
     }
 
     /** An option card's text: its name in bold (with an optional badge), then a line saying what it does. */

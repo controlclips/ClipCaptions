@@ -44,4 +44,29 @@
     <string name="setup_guide">Setup guide</string>
     <string name="report_problem">Report a problem</string>
     <string name="accuracy_note">Nothing is recorded or uploaded. Clear speech works best; loud music under the voice makes captions less accurate.</string>
+    <string name="practise">Practise</string>
+    <string name="label_learn">Learn</string>
+    <string name="practise_none">Save phrases with ☆ first</string>
+    <string name="practise_done">All done for today</string>
+    <plurals name="practise_ready">
+        <item quantity="one">%d phrase ready</item>
+        <item quantity="other">%d phrases ready</item>
+    </plurals>
+    <string name="phrases_none">None saved yet</string>
+    <plurals name="phrases_saved">
+        <item quantity="one">%d saved</item>
+        <item quantity="other">%d saved</item>
+    </plurals>
+    <string name="phrases_note">Tap ☆ on the caption box to save what\'s being said. Tap a phrase to copy or delete it.</string>
+    <string name="phrases_empty_title">No phrases yet</string>
+    <string name="phrases_empty">While captions are on, tap ☆ on the caption box to save the words on screen. They\'ll be here to listen to and practise.</string>
+    <string name="share_all">Share all</string>
+    <string name="listen">Listen</string>
+    <string name="close">Close</string>
+    <string name="practise_prompt">What does this mean?</string>
+    <string name="show_answer">Show the answer</string>
+    <string name="knew_it">Knew it</string>
+    <string name="did_not">Didn\'t know</string>
+    <string name="finish">Finish</string>
+    <string name="practise_more">Keep going</string>
 </resources>

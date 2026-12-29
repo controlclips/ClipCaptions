@@ -12,4 +12,6 @@
     <color name="cc_hero">#171D3D</color>
     <!-- Warnings, as text (caption amber, darkened for light screens) -->
     <color name="cc_warn">#FFC23D</color>
+    <!-- The lighter corner of the header -->
+    <color name="cc_hero_end">#2A3A8C</color>
 </resources>

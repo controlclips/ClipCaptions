@@ -15,6 +15,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 
@@ -26,8 +27,9 @@ import android.widget.TextView
  * [onScreenTouched] is called when you touch the screen anywhere outside the box (Android only
  * says that a touch happened, not where), which helps spot swipes to the next video.
  *
- * ☆ saves the words on screen (and their translation) through [onSave], which returns false if
- * they were already saved.
+ * ☆ saves the words on screen (and their translation) through [onSave], which returns the saved
+ * phrase's key, or null if it was already saved. Saved mid-sentence, the phrase is kept up to date
+ * through [onSavedChanged] until the whole sentence is in.
  *
  * The box remembers where you last dragged it, and uses the caption size chosen in the app.
  */
@@ -36,10 +38,12 @@ class CaptionOverlay(
     initialLabel: String,
     private val onClose: () -> Unit,
     private val onScreenTouched: () -> Unit,
-    private val onSave: (original: String, translated: String?) -> Boolean,
+    private val onSave: (original: String, translated: String?) -> Long?,
+    private val onSavedChanged: (key: Long, original: String, translated: String?) -> Unit,
 ) {
 
-    private class Line(val id: Int, val original: String, val awaiting: Boolean, var translated: String?)
+    // savedKey: the saved phrase this line finishes, if ☆ was tapped while it was being spoken.
+    private class Line(val id: Int, val original: String, val awaiting: Boolean, var translated: String?, val savedKey: Long? = null)
 
     private val windowManager: WindowManager = context.getSystemService(WindowManager::class.java)
     private val lines = ArrayList<Line>()
@@ -48,6 +52,7 @@ class CaptionOverlay(
     private var liveOriginal = ""
     private var liveAwaiting = false
     private var liveTranslated: String? = null
+    private var liveSavedKey: Long? = null
     private var status: String? = null
     private var hintToken = 0
 
@@ -66,10 +71,27 @@ class CaptionOverlay(
 
     private val white = Color.WHITE
     private val olderWhite = Color.argb(190, 255, 255, 255)
-    private val dimWhite = Color.argb(150, 255, 255, 255)
+    private val dimWhite = Color.argb(165, 255, 255, 255)
+    private val amber = Color.rgb(255, 194, 61)
+    private val originalBlue = Color.rgb(176, 190, 240)
+    private val font: Typeface = try {
+        context.resources.getFont(R.font.atkinson)
+    } catch (e: Exception) {
+        Typeface.DEFAULT
+    }
 
     private fun dp(value: Float): Int =
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value, context.resources.displayMetrics).toInt()
+
+    /** ☆ and ✕: a small icon with room around it to tap. */
+    private fun headerButton(icon: Int, description: String) = ImageView(context).apply {
+        setImageDrawable(context.getDrawable(icon))
+        setColorFilter(white)
+        scaleType = ImageView.ScaleType.CENTER_INSIDE
+        setPadding(dp(11f), dp(9f), dp(11f), dp(9f))
+        contentDescription = description
+        isClickable = true
+    }
 
     @SuppressLint("ClickableViewAccessibility", "SetTextI18n")
     fun show() {
@@ -77,10 +99,13 @@ class CaptionOverlay(
 
         val box = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16f), dp(6f), dp(10f), dp(14f))
+            setPadding(dp(18f), dp(8f), dp(10f), dp(16f))
             background = GradientDrawable().apply {
-                cornerRadius = dp(18f).toFloat()
-                setColor(Color.argb(220, 14, 17, 26))
+                cornerRadius = dp(22f).toFloat()
+                orientation = GradientDrawable.Orientation.TL_BR
+                colors = intArrayOf(Color.argb(236, 26, 33, 72), Color.argb(232, 12, 15, 32))
+                // A faint edge, so the box stands out over dark videos too.
+                setStroke(dp(1f), Color.argb(46, 255, 255, 255))
             }
         }
 
@@ -90,54 +115,37 @@ class CaptionOverlay(
         }
         labelView = TextView(context).apply {
             text = label
-            setTextColor(dimWhite)
+            setTextColor(amber)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-            letterSpacing = 0.08f
-            typeface = Typeface.DEFAULT_BOLD
+            letterSpacing = 0.06f
+            typeface = Typeface.create(font, Typeface.BOLD)
         }
-        val saveView = TextView(context).apply {
-            text = "☆"
-            setTextColor(white)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
-            setPadding(dp(12f), dp(6f), dp(8f), dp(6f))
-            contentDescription = "Save this phrase"
-            isClickable = true
-        }
+        val saveView = headerButton(R.drawable.ic_star, "Save this phrase")
         saveView.setOnClickListener { saveCurrent(saveView) }
-        val closeView = TextView(context).apply {
-            text = "✕"
-            setTextColor(white)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
-            setPadding(dp(12f), dp(8f), dp(6f), dp(8f))
-            contentDescription = "Stop captions"
-            isClickable = true
-            setOnClickListener { onClose() }
-        }
+        val closeView = headerButton(R.drawable.ic_close, "Stop captions")
+        closeView.setOnClickListener { onClose() }
         header.addView(labelView, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        header.addView(
-            saveView,
-            LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT),
-        )
-        header.addView(
-            closeView,
-            LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT),
-        )
+        header.addView(saveView, LinearLayout.LayoutParams(dp(44f), dp(40f)))
+        header.addView(closeView, LinearLayout.LayoutParams(dp(44f), dp(40f)))
 
         val (mainSize, originalSize) = CaptionSize.fromKey(prefs.getString("caption_size", null)).sp
         mainText = TextView(context).apply {
             setTextColor(white)
+            typeface = font
             setTextSize(TypedValue.COMPLEX_UNIT_SP, mainSize)
             setLineSpacing(0f, 1.12f)
             setPadding(0, 0, dp(6f), 0)
         }
         originalText = TextView(context).apply {
-            setTextColor(dimWhite)
+            setTextColor(originalBlue)
+            typeface = font
             setTextSize(TypedValue.COMPLEX_UNIT_SP, originalSize)
             setPadding(0, dp(6f), dp(6f), 0)
             visibility = View.GONE
         }
         hintText = TextView(context).apply {
-            setTextColor(Color.rgb(255, 200, 87))
+            setTextColor(amber)
+            typeface = font
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             setPadding(0, dp(8f), dp(6f), 0)
             visibility = View.GONE
@@ -206,25 +214,31 @@ class CaptionOverlay(
     }
 
     /** Saves the newest words on screen (the sentence being spoken, or else the last line). */
-    private fun saveCurrent(star: TextView) {
-        val original: String
-        val translated: String?
+    private fun saveCurrent(star: ImageView) {
+        val key: Long?
         if (liveOriginal.isNotEmpty()) {
-            original = liveOriginal
-            translated = liveTranslated
+            if (liveSavedKey != null) {
+                flashHint("Already saved.")
+                return
+            }
+            // The live translation can be a few words behind, so the phrase gets a fresh one.
+            key = onSave(liveOriginal, null)
+            liveSavedKey = key
         } else {
             val last = lines.lastOrNull()
             if (last == null) {
                 flashHint("Nothing to save yet. Tap ☆ while words are on screen.")
                 return
             }
-            original = last.original
-            translated = last.translated
+            key = if (last.savedKey != null) null else onSave(last.original, last.translated)
         }
-        val saved = onSave(original, translated)
-        flashHint(if (saved) "Saved to My phrases." else "Already saved.")
-        star.text = "★"
-        star.postDelayed({ star.text = "☆" }, 1200L)
+        flashHint(if (key != null) "Saved to My phrases." else "Already saved.")
+        star.setImageDrawable(context.getDrawable(R.drawable.ic_star_filled))
+        star.setColorFilter(amber)
+        star.postDelayed({
+            star.setImageDrawable(context.getDrawable(R.drawable.ic_star))
+            star.setColorFilter(white)
+        }, 1200L)
     }
 
     /** The small heading, such as "SPANISH → ENGLISH". */
@@ -236,6 +250,7 @@ class CaptionOverlay(
     /** Removes all captions, for when you move on to another video. */
     fun clearCaptions() {
         lines.clear()
+        liveSavedKey = null
         liveOriginal = ""
         liveAwaiting = false
         liveTranslated = null
@@ -292,6 +307,7 @@ class CaptionOverlay(
      */
     fun setLive(original: String, awaitingTranslation: Boolean) {
         if (original.isEmpty()) {
+            liveSavedKey = null
             liveOriginal = ""
             liveAwaiting = false
             liveTranslated = null
@@ -311,7 +327,9 @@ class CaptionOverlay(
 
     /** Adds a finished sentence and returns its id, for attaching the translation later. */
     fun addLine(original: String, awaitingTranslation: Boolean): Int {
-        val line = Line(nextId++, original, awaitingTranslation, null)
+        val savedKey = liveSavedKey
+        liveSavedKey = null
+        val line = Line(nextId++, original, awaitingTranslation, null, savedKey)
         lines.add(line)
         while (lines.size > 2) lines.removeAt(0)
         liveOriginal = ""
@@ -320,6 +338,8 @@ class CaptionOverlay(
         status = null
         cleared = false
         render()
+        // ☆ was tapped partway through this sentence: now keep all of it.
+        if (savedKey != null) onSavedChanged(savedKey, original, null)
         return line.id
     }
 
@@ -332,9 +352,11 @@ class CaptionOverlay(
         val at = lines.indexOfFirst { it.id in ids }
         if (at < 0) return
         val keepId = lines[at].id
+        val savedKey = lines.firstOrNull { it.id in ids && it.savedKey != null }?.savedKey
         lines.removeAll { it.id in ids }
-        lines.add(at, Line(keepId, original, false, translated))
+        lines.add(at, Line(keepId, original, false, translated, savedKey))
         render()
+        if (savedKey != null) onSavedChanged(savedKey, original, translated)
     }
 
     fun setTranslation(id: Int, translated: String) {

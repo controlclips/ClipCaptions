@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   The main screen: a dark header with the logo, a sample caption and the big Start button, then the
-  settings in cards (how to listen, languages, captions), My phrases, and a footer.
+  Learn tiles (Practise, My phrases), the settings in cards (how to listen, languages, captions), and a footer.
 -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -63,11 +63,21 @@
             <FrameLayout
                 android:id="@+id/heroClip"
                 android:layout_width="match_parent"
-                android:layout_height="148dp"
-                android:layout_marginTop="16dp"
+                android:layout_height="196dp"
+                android:layout_marginTop="18dp"
                 android:background="@drawable/bg_clip"
                 android:clipToOutline="true"
                 android:contentDescription="@string/sample_description">
+
+                <ImageView
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:layout_gravity="top|center_horizontal"
+                    android:layout_marginTop="14dp"
+                    android:background="@drawable/bg_play"
+                    android:importantForAccessibility="no"
+                    android:padding="10dp"
+                    android:src="@drawable/ic_play" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -77,10 +87,10 @@
                     android:background="@drawable/bg_caption_box"
                     android:importantForAccessibility="noHideDescendants"
                     android:orientation="vertical"
-                    android:paddingStart="12dp"
-                    android:paddingTop="8dp"
-                    android:paddingEnd="12dp"
-                    android:paddingBottom="10dp">
+                    android:paddingStart="14dp"
+                    android:paddingTop="10dp"
+                    android:paddingEnd="14dp"
+                    android:paddingBottom="12dp">
 
                     <TextView
                         style="@style/CC.Text.Label"
@@ -104,8 +114,8 @@
                         android:layout_marginTop="3dp"
                         android:fontFamily="@font/atkinson"
                         android:text="@string/sample_original"
-                        android:textColor="@color/cc_caption_dim"
-                        android:textSize="12sp" />
+                        android:textColor="#B0BEF0"
+                        android:textSize="13sp" />
                 </LinearLayout>
             </FrameLayout>
 
@@ -122,7 +132,7 @@
                 android:textSize="18sp"
                 android:textStyle="bold"
                 app:backgroundTint="@color/cc_amber"
-                app:cornerRadius="16dp" />
+                app:cornerRadius="29dp" />
 
             <ProgressBar
                 android:id="@+id/progress"
@@ -143,6 +153,109 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
                 android:textSize="14sp" />
+        </LinearLayout>
+
+        <!-- ===== Learn ===== -->
+        <TextView
+            style="@style/CC.Text.Section"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="20dp"
+            android:layout_marginTop="24dp"
+            android:layout_marginBottom="12dp"
+            android:text="@string/label_learn" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="16dp"
+            android:layout_marginEnd="16dp"
+            android:baselineAligned="false"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:id="@+id/practiseTile"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginStart="0dp"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_practise"
+                android:clickable="true"
+                android:clipToOutline="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackground"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <ImageView
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:background="@drawable/bg_round_glass"
+                    android:importantForAccessibility="no"
+                    android:padding="9dp"
+                    android:src="@drawable/ic_cards"
+                    app:tint="#FFFFFF" />
+
+                <TextView
+                    style="@style/CC.Text.Strong"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:text="@string/practise"
+                    android:textColor="#FFFFFF"
+                    android:textSize="17sp" />
+
+                <TextView
+                    android:id="@+id/practiseCount"
+                    style="@style/CC.Text.Small"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:textColor="#E6EAFF" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/phrasesRow"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginStart="6dp"
+                android:layout_marginEnd="0dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_card"
+                android:clickable="true"
+                android:clipToOutline="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackground"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <ImageView
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:background="@drawable/bg_round_tint"
+                    android:importantForAccessibility="no"
+                    android:padding="9dp"
+                    android:src="@drawable/ic_star"
+                    app:tint="@color/cc_signal" />
+
+                <TextView
+                    style="@style/CC.Text.Strong"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:text="@string/my_phrases"
+                    android:textColor="@color/cc_ink"
+                    android:textSize="17sp" />
+
+                <TextView
+                    android:id="@+id/phrasesCount"
+                    style="@style/CC.Text.Small"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:textColor="@color/cc_muted" />
+            </LinearLayout>
         </LinearLayout>
 
         <!-- ===== How to listen ===== -->
@@ -418,55 +531,6 @@
                     android:layout_marginTop="6dp"
                     android:text="@string/speed_note" />
             </LinearLayout>
-        </LinearLayout>
-
-        <!-- ===== My phrases ===== -->
-        <LinearLayout
-            android:id="@+id/phrasesRow"
-            style="@style/CC.Card"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:background="@drawable/bg_card"
-            android:clickable="true"
-            android:focusable="true"
-            android:foreground="?attr/selectableItemBackground"
-            android:gravity="center_vertical"
-            android:minHeight="60dp"
-            android:orientation="horizontal">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="12dp"
-                android:importantForAccessibility="no"
-                android:text="☆"
-                android:textColor="@color/cc_amber"
-                android:textSize="22sp" />
-
-            <TextView
-                style="@style/CC.Text.Strong"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:fontFamily="@font/atkinson"
-                android:text="@string/my_phrases"
-                android:textColor="@color/cc_ink"
-                android:textSize="16sp" />
-
-            <TextView
-                android:id="@+id/phrasesCount"
-                style="@style/CC.Text.Small"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textStyle="bold" />
-
-            <ImageView
-                android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:layout_marginStart="4dp"
-                android:importantForAccessibility="no"
-                android:src="@drawable/ic_chevron_right" />
         </LinearLayout>
 
         <!-- ===== Footer ===== -->
