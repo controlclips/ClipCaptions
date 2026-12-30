@@ -51,8 +51,19 @@
 
         <activity
             android:name=".PracticeActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:exported="false"
             android:label="@string/practise" />
+
+        <activity
+            android:name=".LearnActivity"
+            android:exported="false"
+            android:label="@string/practise" />
+
+        <activity
+            android:name=".HeardActivity"
+            android:exported="false"
+            android:label="@string/heard" />
 
         <service
             android:name=".CaptionService"

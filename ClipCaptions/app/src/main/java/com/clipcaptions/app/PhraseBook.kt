@@ -20,6 +20,10 @@ data class Phrase(
     val due: Long = 0L,
 ) {
     val canPractise: Boolean get() = Practice.canPractise(original, translation)
+
+    /** Still waiting for its translation. A failed one was once saved as the words themselves. */
+    val needsTranslation: Boolean
+        get() = language.isNotEmpty() && language != target && HeardLog.real(original, translation) == null
 }
 
 /**
@@ -90,17 +94,34 @@ object PhraseBook {
     fun due(context: Context, now: Long = System.currentTimeMillis()): List<Phrase> =
         all(context).filter { it.canPractise && it.due <= now }.sortedBy { it.due }
 
-    /** Saves a phrase and returns it as saved, or null if it's the same as the one just saved (a double tap). */
+    /** Saves a phrase and returns it as saved, or null if you already have it. */
     @Synchronized
     fun add(context: Context, phrase: Phrase): Phrase? {
         val existing = all(context)
         val newest = existing.firstOrNull()
-        if (newest != null && newest.original == phrase.original) return null
+        if (find(context, phrase.original, phrase.language) != null) return null
         // savedAt identifies a phrase, so no two may share it.
         val saved = if (newest != null && phrase.savedAt <= newest.savedAt) phrase.copy(savedAt = newest.savedAt + 1) else phrase
         write(context, (listOf(saved) + existing).take(MAX_PHRASES))
         return saved
     }
+
+    /** Saves several at once, leaving out any you already have. Returns how many were added. */
+    @Synchronized
+    fun addAll(context: Context, phrases: List<Phrase>): Int {
+        val existing = all(context)
+        val new = phrases.filter { find(context, it.original, it.language) == null }
+        if (new.isEmpty()) return 0
+        val first = maxOf(System.currentTimeMillis(), (existing.firstOrNull()?.savedAt ?: 0L) + 1)
+        // The first of them ends up at the top of the list.
+        val numbered = new.mapIndexed { i, p -> p.copy(savedAt = first + new.size - i) }
+        write(context, (numbered + existing).take(MAX_PHRASES))
+        return new.size
+    }
+
+    /** The saved phrase with these words, if there is one. */
+    fun find(context: Context, original: String, language: String): Phrase? =
+        all(context).firstOrNull { it.language == language && it.original.trim().equals(original.trim(), ignoreCase = true) }
 
     /** Changes the phrase saved at [savedAt]. Does nothing if it's been deleted since. */
     @Synchronized

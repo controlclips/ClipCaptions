@@ -11,39 +11,57 @@ import android.text.Spanned
 import android.text.style.ForegroundColorSpan
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import kotlin.math.abs
 
 /**
  * The floating caption box drawn over other apps. Drag it up or down; tap ✕ to stop.
  * Each line shows its translation when there is one, otherwise the words as heard, straight away:
  * nothing waits for a translation. All methods must be called on the main thread.
  *
- * [onScreenTouched] is called when you touch the screen anywhere outside the box (Android only
- * says that a touch happened, not where), which helps spot swipes to the next video.
- *
- * ☆ saves the words on screen (and their translation) through [onSave], which returns the saved
- * phrase's key, or null if it was already saved. Saved mid-sentence, the phrase is kept up to date
- * through [onSavedChanged] until the whole sentence is in.
+ * Tapping a caption, or ☆, saves it to My phrases with an Undo; saved captions show a ★. ☆ still
+ * works after a swipe: it saves the last thing heard. A sentence saved while it's still being spoken
+ * (or before its other pieces arrive) is kept up to date until the whole of it is in.
  *
  * The box remembers where you last dragged it, and uses the caption size chosen in the app.
  */
 class CaptionOverlay(
     private val context: Context,
     initialLabel: String,
-    private val onClose: () -> Unit,
-    private val onScreenTouched: () -> Unit,
-    private val onSave: (original: String, translated: String?) -> Long?,
-    private val onSavedChanged: (key: Long, original: String, translated: String?) -> Unit,
+    private val events: Events,
 ) {
 
-    // savedKey: the saved phrase this line finishes, if ☆ was tapped while it was being spoken.
-    private class Line(val id: Int, val original: String, val awaiting: Boolean, var translated: String?, val savedKey: Long? = null)
+    /** What the caption service does for the box. Saving returns the phrase's key, or null if you already have it. */
+    interface Events {
+        fun onClose()
+
+        /** You touched the screen outside the box (Android doesn't say where), which helps spot swipes. */
+        fun onScreenTouched()
+
+        /** A finished line, for "Recently heard", and what happens to it afterwards. */
+        fun onHeard(id: Int, original: String)
+        fun onHeardTranslation(id: Int, translated: String)
+        fun onHeardMerged(ids: List<Int>, keepId: Int, original: String, translated: String)
+        fun onHeardWrong(ids: List<Int>)
+
+        fun onSaveLive(original: String): Long?
+        fun onSaveLine(id: Int): Long?
+        fun onSaveLast(): Long?
+        fun canSaveLast(): Boolean
+        fun onSavedChanged(key: Long, original: String, translated: String?)
+        fun onUnsave(key: Long)
+    }
+
+    // savedKey: the phrase in My phrases that this line is, if it's been saved.
+    private class Line(val id: Int, val original: String, val awaiting: Boolean, var translated: String?, var savedKey: Long? = null)
 
     private val windowManager: WindowManager = context.getSystemService(WindowManager::class.java)
     private val lines = ArrayList<Line>()
@@ -53,8 +71,12 @@ class CaptionOverlay(
     private var liveAwaiting = false
     private var liveTranslated: String? = null
     private var liveSavedKey: Long? = null
+
+    // Where each caption ends in the main text, to tell which one was tapped. The live sentence is LIVE.
+    private val spots = ArrayList<Pair<Int, Int>>()
     private var status: String? = null
     private var hintToken = 0
+    private var tipShown = false
 
     // After a swipe to another video the box shrinks to its header until new words arrive.
     private var cleared = false
@@ -63,6 +85,7 @@ class CaptionOverlay(
 
     private lateinit var root: FrameLayout
     private lateinit var labelView: TextView
+    private lateinit var saveView: ImageView
     private lateinit var mainText: TextView
     private lateinit var originalText: TextView
     private lateinit var hintText: TextView
@@ -120,10 +143,10 @@ class CaptionOverlay(
             letterSpacing = 0.06f
             typeface = Typeface.create(font, Typeface.BOLD)
         }
-        val saveView = headerButton(R.drawable.ic_star, "Save this phrase")
-        saveView.setOnClickListener { saveCurrent(saveView) }
+        saveView = headerButton(R.drawable.ic_star, "Save this phrase")
+        saveView.setOnClickListener { saveCurrent() }
         val closeView = headerButton(R.drawable.ic_close, "Stop captions")
-        closeView.setOnClickListener { onClose() }
+        closeView.setOnClickListener { events.onClose() }
         header.addView(labelView, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         header.addView(saveView, LinearLayout.LayoutParams(dp(44f), dp(40f)))
         header.addView(closeView, LinearLayout.LayoutParams(dp(44f), dp(40f)))
@@ -180,19 +203,27 @@ class CaptionOverlay(
         // Drag the box up and down. Touches outside it go straight to the app underneath.
         var downRawY = 0f
         var downY = 0
+        var dragged = false
+        val slop = ViewConfiguration.get(context).scaledTouchSlop
         root.setOnTouchListener { _, event ->
             when (event.actionMasked) {
-                MotionEvent.ACTION_OUTSIDE -> onScreenTouched()
+                MotionEvent.ACTION_OUTSIDE -> events.onScreenTouched()
                 MotionEvent.ACTION_DOWN -> {
                     downRawY = event.rawY
                     downY = params.y
+                    dragged = false
                 }
                 MotionEvent.ACTION_MOVE -> {
+                    // A finger is never quite still: only a real move drags the box.
+                    if (!dragged && abs(event.rawY - downRawY) < slop) return@setOnTouchListener true
+                    dragged = true
                     val maxY = (context.resources.displayMetrics.heightPixels - root.height).coerceAtLeast(0)
                     params.y = (downY + (event.rawY - downRawY)).toInt().coerceIn(0, maxY)
                     windowManager.updateViewLayout(root, params)
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    val quick = event.eventTime - event.downTime < TAP_MS
+                    if (!dragged && quick && event.actionMasked == MotionEvent.ACTION_UP) tapped(event.rawX, event.rawY)
                     if (params.y != downY) prefs.edit().putInt("box_y", params.y).apply()
                 }
             }
@@ -213,31 +244,67 @@ class CaptionOverlay(
         shown = false
     }
 
-    /** Saves the newest words on screen (the sentence being spoken, or else the last line). */
-    private fun saveCurrent(star: ImageView) {
-        val key: Long?
-        if (liveOriginal.isNotEmpty()) {
-            if (liveSavedKey != null) {
-                flashHint("Already saved.")
-                return
-            }
-            // The live translation can be a few words behind, so the phrase gets a fresh one.
-            key = onSave(liveOriginal, null)
-            liveSavedKey = key
-        } else {
-            val last = lines.lastOrNull()
-            if (last == null) {
-                flashHint("Nothing to save yet. Tap ☆ while words are on screen.")
-                return
-            }
-            key = if (last.savedKey != null) null else onSave(last.original, last.translated)
+    /** A tap on the box: saves the caption under the finger. */
+    private fun tapped(rawX: Float, rawY: Float) {
+        if (inside(originalText, rawX, rawY)) return saveCurrent()
+        if (!inside(mainText, rawX, rawY) || spots.isEmpty()) return
+        val at = IntArray(2)
+        mainText.getLocationOnScreen(at)
+        val offset = mainText.getOffsetForPosition(rawX - at[0], rawY - at[1])
+        val id = (spots.firstOrNull { offset <= it.first } ?: spots.last()).second
+        if (id == LIVE) saveLive() else lines.firstOrNull { it.id == id }?.let { saveLine(it) }
+    }
+
+    private fun inside(view: View, rawX: Float, rawY: Float): Boolean {
+        if (view.visibility != View.VISIBLE) return false
+        val at = IntArray(2)
+        view.getLocationOnScreen(at)
+        return rawX >= at[0] && rawX <= at[0] + view.width && rawY >= at[1] && rawY <= at[1] + view.height
+    }
+
+    /** ☆: the sentence being spoken, or else the last line, or else the last thing heard before a swipe. */
+    private fun saveCurrent() {
+        val last = lines.lastOrNull()
+        when {
+            liveOriginal.isNotEmpty() -> saveLive()
+            last != null -> saveLine(last)
+            events.canSaveLast() -> saved(events.onSaveLast())
+            else -> flashHint("Nothing heard yet. Tap a caption to save it.")
         }
-        flashHint(if (key != null) "Saved to My phrases." else "Already saved.")
-        star.setImageDrawable(context.getDrawable(R.drawable.ic_star_filled))
-        star.setColorFilter(amber)
-        star.postDelayed({
-            star.setImageDrawable(context.getDrawable(R.drawable.ic_star))
-            star.setColorFilter(white)
+    }
+
+    private fun saveLive() {
+        if (liveSavedKey != null) return flashHint("Already in My phrases.")
+        // The live translation can be a few words behind, so the phrase gets a fresh one.
+        val key = events.onSaveLive(liveOriginal)
+        liveSavedKey = key
+        saved(key)
+    }
+
+    private fun saveLine(line: Line) {
+        if (line.savedKey != null) return flashHint("Already in My phrases.")
+        val key = events.onSaveLine(line.id)
+        line.savedKey = key
+        saved(key)
+    }
+
+    /** Says the phrase was saved, and offers to undo it. */
+    private fun saved(key: Long?) {
+        if (key == null) return flashHint("Already in My phrases.")
+        root.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+        render()
+        flashAction("★ Saved to My phrases. Tap here to undo.") {
+            events.onUnsave(key)
+            // By now the sentence may have finished, or joined another line.
+            if (liveSavedKey == key) liveSavedKey = null
+            lines.forEach { if (it.savedKey == key) it.savedKey = null }
+            render()
+        }
+        saveView.setImageDrawable(context.getDrawable(R.drawable.ic_star_filled))
+        saveView.setColorFilter(amber)
+        saveView.postDelayed({
+            saveView.setImageDrawable(context.getDrawable(R.drawable.ic_star))
+            saveView.setColorFilter(white)
         }, 1200L)
     }
 
@@ -247,8 +314,17 @@ class CaptionOverlay(
         if (shown) labelView.text = text
     }
 
-    /** Removes all captions, for when you move on to another video. */
-    fun clearCaptions() {
+    /**
+     * Removes all captions, for when you move on to another video. [wrong] is for words that were heard
+     * in the wrong language: those are forgotten; otherwise they stay in "Recently heard".
+     */
+    fun clearCaptions(wrong: Boolean = false) {
+        if (wrong) {
+            events.onHeardWrong(lines.map { it.id })
+        } else if (liveOriginal.length >= MIN_HEARD) {
+            // Swiped away mid-sentence: keep what was said so far.
+            events.onHeard(nextId++, liveOriginal)
+        }
         lines.clear()
         liveSavedKey = null
         liveOriginal = ""
@@ -330,6 +406,7 @@ class CaptionOverlay(
         val savedKey = liveSavedKey
         liveSavedKey = null
         val line = Line(nextId++, original, awaitingTranslation, null, savedKey)
+        events.onHeard(line.id, original)
         lines.add(line)
         while (lines.size > 2) lines.removeAt(0)
         liveOriginal = ""
@@ -338,8 +415,9 @@ class CaptionOverlay(
         status = null
         cleared = false
         render()
-        // ☆ was tapped partway through this sentence: now keep all of it.
-        if (savedKey != null) onSavedChanged(savedKey, original, null)
+        // Saved partway through this sentence: now keep all of it.
+        if (savedKey != null) events.onSavedChanged(savedKey, original, null)
+        showTip()
         return line.id
     }
 
@@ -352,35 +430,54 @@ class CaptionOverlay(
         val at = lines.indexOfFirst { it.id in ids }
         if (at < 0) return
         val keepId = lines[at].id
-        val savedKey = lines.firstOrNull { it.id in ids && it.savedKey != null }?.savedKey
+        val savedKeys = lines.filter { it.id in ids }.mapNotNull { it.savedKey }
+        val savedKey = savedKeys.firstOrNull()
         lines.removeAll { it.id in ids }
         lines.add(at, Line(keepId, original, false, translated, savedKey))
+        events.onHeardMerged(ids, keepId, original, translated)
         render()
-        if (savedKey != null) onSavedChanged(savedKey, original, translated)
+        // One sentence is one phrase, even if two pieces of it were saved.
+        savedKeys.drop(1).forEach { events.onUnsave(it) }
+        if (savedKey != null) events.onSavedChanged(savedKey, original, translated)
     }
 
     fun setTranslation(id: Int, translated: String) {
+        events.onHeardTranslation(id, translated)
         val line = lines.firstOrNull { it.id == id } ?: return
         line.translated = translated
         render()
     }
 
+    /** The first few times, says that captions can be tapped. */
+    private fun showTip() {
+        val times = prefs.getInt("tap_tips", 0)
+        if (times >= 3 || tipShown || hintText.visibility == View.VISIBLE) return
+        tipShown = true
+        prefs.edit().putInt("tap_tips", times + 1).apply()
+        flashHint("Tip: tap a caption to save it.")
+    }
+
     private fun render() {
         if (!shown) return
         val text = SpannableStringBuilder()
+        spots.clear()
 
         // Words appear the moment they're heard; their translation replaces them when it's ready.
         lines.forEachIndexed { index, line ->
             val shownText = line.translated ?: line.original
             if (text.isNotEmpty()) text.append('\n')
             val isNewest = index == lines.lastIndex && liveOriginal.isEmpty()
+            if (line.savedKey != null) text.appendColored("★ ", amber)
             text.appendColored(shownText, if (isNewest) white else olderWhite)
+            spots += text.length to line.id
         }
 
         if (liveOriginal.isNotEmpty()) {
             val liveText = liveTranslated ?: liveOriginal
             if (text.isNotEmpty()) text.append('\n')
+            if (liveSavedKey != null) text.appendColored("★ ", amber)
             text.appendColored(liveText, dimWhite)
+            spots += text.length to LIVE
         }
 
         if (text.isEmpty() && !cleared) text.appendColored(status ?: "Listening…", dimWhite)
@@ -411,6 +508,17 @@ class CaptionOverlay(
         val start = length
         append(value)
         setSpan(ForegroundColorSpan(color), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    }
+
+    private companion object {
+        /** Stands for the sentence still being spoken, which has no id yet. */
+        const val LIVE = -1
+
+        /** Anything held longer than this isn't a tap. */
+        const val TAP_MS = 400L
+
+        /** Fewer letters than this isn't worth keeping when you swipe away. */
+        const val MIN_HEARD = 8
     }
 }
 

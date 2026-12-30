@@ -14,4 +14,8 @@
     <color name="cc_warn">#FFC23D</color>
     <!-- The lighter corner of the header -->
     <color name="cc_hero_end">#2A3A8C</color>
+    <!-- Practise: a right and a wrong answer, and the words on them -->
+    <color name="cc_right">#2F9E62</color>
+    <color name="cc_wrong">#D2574E</color>
+    <color name="cc_on_answer">#FFFFFF</color>
 </resources>

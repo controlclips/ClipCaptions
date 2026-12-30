@@ -26,8 +26,8 @@ Needs Android 10 or newer. **Instant** needs Android 13 or newer with Google's o
 - **Basic:** word-by-word captions for 17 languages, for phones that can't run the other two.
 - **Good offline translation:** Mozilla's translator (the one in Firefox), on the phone, for about 58 languages.
 - **Swipe and it clears:** the next video's captions start fresh.
-- **My phrases:** tap ☆ to save a line with its translation, then listen to it, copy it or share it.
-- **Practise:** your saved phrases as flashcards. The ones you miss come back sooner.
+- **My phrases:** tap a caption to save it with its translation. Missed one? **Recently heard** keeps the last 100 captions while the app is open.
+- **Practise:** flashcards, a quiz, listening, missing word, word order and say it aloud, with a daily streak and starter phrases in five languages.
 - **Saves battery:** listening pauses when nothing is playing and stops after 20 quiet minutes.
 
 Every download happens once, before captions start, never while you're scrolling.
@@ -57,8 +57,8 @@ The app's main screen calls the three options **Instant** (Google's on-phone spe
 - **Listening for the right languages (Instant):** Instant only understands the languages ticked under **Languages I watch**; a video in any other language comes out as nonsense. The main screen warns when only the caption language is ticked, the language list opens straight after the setup guide, and every video's language is spotted: if it's clearly one you haven't ticked, the caption box offers "Tap to add Spanish", which adds and downloads it.
 
 - **First-time guide:** three short steps the first time the app opens (what it does, the two things Android asks you to allow and why, and what to choose when sharing). **Setup guide** on the main screen opens it again.
-- **My phrases:** tap ☆ on the caption box to save the words on screen with their translation. Tap it mid-sentence and the whole sentence is saved. **My phrases** on the main screen lists them; tap the speaker to hear one (using your phone's own offline voices), tap a phrase to copy or delete it, or share them all.
-- **Practise:** shows a saved phrase, you remember what it means, then say whether you knew it. Known phrases come back after 1, 3, 7, 14, then 30 days; missed ones come round again in the same sitting.
+- **My phrases:** tap ☆ on the caption box to save the words on screen with their translation. Tapping a caption does the same. Mid-sentence, the whole sentence is saved. **My phrases** on the main screen lists them; tap the speaker to hear one (using your phone's own offline voices), tap a phrase to copy or delete it, or share them all.
+- **Practise:** six ways to go over saved phrases. Known ones come back after 1, 3, 7, 14, then 30 days; missed ones come round again in the same sitting. Listening uses your phone's own offline voices.
 - **Battery saving:** after a minute with nothing playing, listening pauses and starts again the moment sound comes back. After 20 minutes with nothing playing, captions turn themselves off.
 - **Report a problem:** fills in a report (a space to describe what happened, then the phone model, Android version, app settings, speed readout, recent problems and the last crash, if any) and opens it as a new issue on this GitHub page, ready to post. **Share instead** sends it any other way. Nothing is sent unless you send it.
 

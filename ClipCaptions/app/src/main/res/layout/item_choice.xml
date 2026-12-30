@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One answer to choose from. -->
+<com.google.android.material.button.MaterialButton xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    style="@style/Widget.Material3.Button.OutlinedButton"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="8dp"
+    android:ellipsize="end"
+    android:gravity="start|center_vertical"
+    android:insetTop="0dp"
+    android:insetBottom="0dp"
+    android:maxLines="3"
+    android:minHeight="52dp"
+    android:paddingStart="18dp"
+    android:paddingTop="10dp"
+    android:paddingEnd="18dp"
+    android:paddingBottom="10dp"
+    android:textColor="@color/cc_ink"
+    android:textSize="16sp"
+    app:cornerRadius="18dp" />

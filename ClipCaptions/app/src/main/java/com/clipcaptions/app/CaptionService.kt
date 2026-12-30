@@ -385,13 +385,11 @@ class CaptionService : Service() {
     }
 
     private fun showOverlay(label: String): Boolean {
+        HeardLog.newSession()
         val box = CaptionOverlay(
             this,
             label,
-            onClose = { stopSelf() },
-            onScreenTouched = { switchLogic.onTouch(SystemClock.elapsedRealtime()) },
-            onSave = { original, translated -> savePhrase(original, translated) },
-            onSavedChanged = { key, original, translated -> updatePhrase(key, original, translated) },
+            overlayEvents,
         )
         return try {
             box.show()
@@ -593,27 +591,56 @@ class CaptionService : Service() {
         main.post { overlay?.setHint("Captions stopped: $reason") }
     }
 
+    /** The language being spoken now, as a code such as "es". */
+    private fun languageNow(): String = when {
+        googleMode -> googleLanguage
+        autoMode -> lastLanguage
+        else -> sourceCode
+    }
+
+    private val overlayEvents = object : CaptionOverlay.Events {
+        override fun onClose() = stopSelf()
+
+        override fun onScreenTouched() = switchLogic.onTouch(SystemClock.elapsedRealtime())
+
+        override fun onHeard(id: Int, original: String) =
+            HeardLog.add(id, original, languageNow(), targetCode, System.currentTimeMillis())
+
+        override fun onHeardTranslation(id: Int, translated: String) = HeardLog.translate(id, translated)
+
+        override fun onHeardMerged(ids: List<Int>, keepId: Int, original: String, translated: String) =
+            HeardLog.merge(ids, keepId, original, translated)
+
+        override fun onHeardWrong(ids: List<Int>) = HeardLog.forget(ids)
+
+        override fun onSaveLive(original: String) = savePhrase(original, null, languageNow(), targetCode)
+
+        override fun onSaveLine(id: Int) = HeardLog.find(id)?.let { save(it) }
+
+        override fun onSaveLast() = HeardLog.newest()?.let { save(it) }
+
+        override fun canSaveLast() = HeardLog.newest() != null
+
+        override fun onSavedChanged(key: Long, original: String, translated: String?) = updatePhrase(key, original, translated)
+
+        override fun onUnsave(key: Long) = PhraseBook.remove(this@CaptionService, key)
+    }
+
+    private fun save(line: Heard) = savePhrase(line.original, line.translation, line.language, line.target)
+
     /**
-     * ☆ on the caption box: saves the words on screen. If their translation isn't ready yet, it's filled
-     * in as soon as it is, even if you've swiped on by then. Returns the saved phrase's key, or null
-     * if it was already saved.
+     * Saves a phrase. If its translation isn't ready yet, it's filled in as soon as it is, even if
+     * you've swiped on by then. Returns the saved phrase's key, or null if you already have it.
      */
-    private fun savePhrase(original: String, translated: String?): Long? {
-        val language = when {
-            googleMode -> googleLanguage
-            autoMode -> lastLanguage
-            else -> sourceCode
-        }
-        val saved = PhraseBook.add(
-            this,
-            Phrase(original, translated, language, targetCode, System.currentTimeMillis()),
-        ) ?: return null
+    private fun savePhrase(original: String, translated: String?, language: String, target: String): Long? {
+        val saved = PhraseBook.add(this, Phrase(original, translated, language, target, System.currentTimeMillis())) ?: return null
         if (translated == null) fillPhrase(saved.savedAt, language)
         return saved.savedAt
     }
 
     /** A sentence saved while it was still being spoken has grown: keep the whole of it. */
-    private fun updatePhrase(key: Long, original: String, translated: String?) {
+    private fun updatePhrase(key: Long, original: String, shown: String?) {
+        val translated = HeardLog.real(original, shown)
         var language = ""
         PhraseBook.update(this, key) {
             language = it.language
@@ -795,7 +822,7 @@ class CaptionService : Service() {
         if (tag == captioner.language) return
         // The words shown so far were heard in the wrong language: start this video again.
         captioner.switchTo(tag)
-        overlay?.clearCaptions()
+        overlay?.clearCaptions(wrong = true)
         splitter.reset()
         liveGeneration++
         pendingLive = null

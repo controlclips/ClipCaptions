@@ -5,7 +5,8 @@ Clip Captions shows what people say in TikTok, Reels, Shorts and other videos as
 • Instant: words appear as they're spoken. With more than one language ticked, it works out each video's language for you.
 • Any language: works out the language of every video itself.
 • Swipe to the next video and the captions clear.
-• Tap ☆ to save a phrase, then find it in My phrases to copy, share or learn.
+• Tap a caption to save it, even after you've swiped on.
+• Practise what you save: flashcards, quiz, listening, missing word, word order and say it aloud.
 • Saves battery: it pauses when nothing is playing.
 • Good offline translation: Mozilla's translator, the one built into Firefox, running on your phone.
 • Free, and nothing is recorded or uploaded. Speech recognition and translation run on your phone.

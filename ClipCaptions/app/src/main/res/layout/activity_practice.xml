@@ -120,6 +120,19 @@
         </LinearLayout>
     </ScrollView>
 
+    <!-- Quiz, Listening and Missing word: the answers to choose from. -->
+    <LinearLayout
+        android:id="@+id/choices"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical" />
+
+    <!-- Word order: the words to tap. -->
+    <com.google.android.material.chip.ChipGroup
+        android:id="@+id/tray"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
     <com.google.android.material.button.MaterialButton
         android:id="@+id/show"
         android:layout_width="match_parent"

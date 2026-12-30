@@ -34,7 +34,11 @@ watch is sent with it.
 ## What's kept on your phone
 
 - Your settings and the languages you've downloaded.
-- **My phrases:** the captions you save with ☆. They stay on the phone unless you share them.
+- **My phrases:** the captions you save, and your practice progress. They stay on the phone unless you
+  share them.
+- **Recently heard:** the last 100 captions, so you can save one after swiping past it. This is only
+  held in memory while the app is open. It's never written to the phone's storage, and **Clear**
+  empties it.
 - A short note of recent problems and the last crash, so a problem report can include them. It's only
   sent if you choose to send a report.
 

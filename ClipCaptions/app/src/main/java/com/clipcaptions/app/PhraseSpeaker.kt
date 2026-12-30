@@ -10,13 +10,17 @@ import java.util.Locale
 
 /**
  * Reads saved phrases aloud with the voices already on the phone. Only offline voices are used, so
- * phrases never leave the phone. Call [close] when the screen closes.
+ * phrases never leave the phone. Asking for the same phrase again says it slowly. Call [close] when the
+ * screen closes.
  */
 class PhraseSpeaker(private val context: Context) {
 
     private var ready = false
     private var failed = false
-    private var waiting: Pair<String, String>? = null
+    private var waiting: Request? = null
+    private var last: String? = null
+
+    private class Request(val text: String, val language: String, val onProblem: () -> Unit)
 
     private val tts: TextToSpeech = TextToSpeech(context.applicationContext) { status -> started(status) }
 
@@ -25,7 +29,10 @@ class PhraseSpeaker(private val context: Context) {
         android.os.Handler(android.os.Looper.getMainLooper()).post {
             if (status != TextToSpeech.SUCCESS) {
                 failed = true
-                if (waiting != null) say("This phone has no text-to-speech voices.")
+                waiting?.let {
+                    say("This phone has no text-to-speech voices.")
+                    it.onProblem()
+                }
                 waiting = null
                 return@post
             }
@@ -37,17 +44,21 @@ class PhraseSpeaker(private val context: Context) {
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                     .build(),
             )
-            tts.setSpeechRate(0.9f)
-            waiting?.let { (text, language) -> speak(text, language) }
+            val request = waiting
             waiting = null
+            request?.let { speak(it.text, it.language, it.onProblem) }
         }
     }
 
-    /** Reads [text] aloud in [language] (a code such as "es"), or says why it can't. */
-    fun speak(text: String, language: String) {
-        if (failed) return say("This phone has no text-to-speech voices.")
+    /** Reads [text] aloud in [language] (a code such as "es"), or says why it can't and calls [onProblem]. */
+    fun speak(text: String, language: String, onProblem: () -> Unit = {}) {
+        if (failed) {
+            say("This phone has no text-to-speech voices.")
+            onProblem()
+            return
+        }
         if (!ready) {
-            waiting = text to language
+            waiting = Request(text, language, onProblem)
             return
         }
         val voice = offlineVoice(language)
@@ -60,9 +71,13 @@ class PhraseSpeaker(private val context: Context) {
             } catch (ignored: Exception) {
                 // No page for adding voices on this phone: the message above still explains it.
             }
+            onProblem()
             return
         }
         tts.voice = voice
+        val slowly = last == text
+        last = if (slowly) null else text
+        tts.setSpeechRate(if (slowly) 0.55f else 0.9f)
         tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "phrase")
     }
 

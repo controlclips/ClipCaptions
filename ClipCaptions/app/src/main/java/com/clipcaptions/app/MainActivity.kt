@@ -243,7 +243,8 @@ class MainActivity : AppCompatActivity() {
         speedText = findViewById(R.id.speedText)
         phrasesCount = findViewById(R.id.phrasesCount)
         practiseCount = findViewById(R.id.practiseCount)
-        findViewById<View>(R.id.practiseTile).setOnClickListener { startActivity(Intent(this, PracticeActivity::class.java)) }
+        findViewById<View>(R.id.practiseTile).setOnClickListener { startActivity(Intent(this, LearnActivity::class.java)) }
+        findViewById<View>(R.id.heardRow).setOnClickListener { startActivity(Intent(this, HeardActivity::class.java)) }
         findViewById<View>(R.id.phrasesRow).setOnClickListener { startActivity(Intent(this, PhrasesActivity::class.java)) }
         modeGoogle.text = optionText(getString(R.string.mode_google_title), getString(R.string.mode_google_desc), getString(R.string.recommended))
         modeAuto.text = optionText(getString(R.string.mode_auto_title), getString(R.string.mode_auto_desc), null)

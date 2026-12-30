@@ -57,9 +57,9 @@
         <item quantity="one">%d saved</item>
         <item quantity="other">%d saved</item>
     </plurals>
-    <string name="phrases_note">Tap ☆ on the caption box to save what\'s being said. Tap a phrase to copy or delete it.</string>
+    <string name="phrases_note">Tap a caption to save it. Tap a phrase here to see it word by word, copy it or delete it.</string>
     <string name="phrases_empty_title">No phrases yet</string>
-    <string name="phrases_empty">While captions are on, tap ☆ on the caption box to save the words on screen. They\'ll be here to listen to and practise.</string>
+    <string name="phrases_empty">While captions are on, tap a caption to save it. Missed one? Look in Recently heard.</string>
     <string name="share_all">Share all</string>
     <string name="listen">Listen</string>
     <string name="close">Close</string>
@@ -69,4 +69,13 @@
     <string name="did_not">Didn\'t know</string>
     <string name="finish">Finish</string>
     <string name="practise_more">Keep going</string>
+    <string name="next">Next</string>
+    <string name="heard">Recently heard</string>
+    <string name="heard_about">Save phrases you swiped past</string>
+    <string name="heard_note">The last captions you saw. Tap one to save it. This list isn\'t stored: it goes when the app closes.</string>
+    <string name="heard_empty_title">Nothing heard yet</string>
+    <string name="heard_empty">Captions show up here as you watch, so you can save one after you\'ve swiped on.</string>
+    <string name="clear">Clear</string>
+    <string name="starters">Add starter phrases</string>
+    <string name="starters_about">20 everyday phrases in Spanish, French, German, Italian or Portuguese</string>
 </resources>
