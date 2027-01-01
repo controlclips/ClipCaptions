@@ -28,6 +28,9 @@ Needs Android 10 or newer. **Instant** needs Android 13 or newer with Google's o
 - **Swipe and it clears:** the next video's captions start fresh.
 - **My phrases:** tap a caption to save it with its translation. Missed one? **Recently heard** keeps the last 100 captions while the app is open.
 - **Practise:** flashcards, a quiz, listening, missing word, word order and say it aloud, with a daily streak and starter phrases in five languages.
+- **Guess first:** turn on **Hide translations until I tap** to see the words as spoken, guess, then tap to check.
+- **Daily reminder:** optional, off until you switch it on, and quiet if you've already practised.
+- **Quick Settings button:** start or stop captions from the swipe-down menu.
 - **Saves battery:** listening pauses when nothing is playing and stops after 20 quiet minutes.
 
 Every download happens once, before captions start, never while you're scrolling.

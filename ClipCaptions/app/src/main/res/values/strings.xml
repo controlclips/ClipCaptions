@@ -78,4 +78,12 @@
     <string name="clear">Clear</string>
     <string name="starters">Add starter phrases</string>
     <string name="starters_about">20 everyday phrases in Spanish, French, German, Italian or Portuguese</string>
+    <!-- Short: Quick Settings cuts long names off -->
+    <string name="tile_label">Clip Captions</string>
+    <string name="tile_add">Add a quick button</string>
+    <string name="tile_about">Start captions from the swipe-down menu</string>
+    <string name="guess">Hide translations until I tap</string>
+    <string name="guess_about">See the words as spoken, guess the meaning, then tap to check. Tap again to save.</string>
+    <string name="reminder">Daily reminder</string>
+    <string name="reminder_about">A nudge when phrases are ready to practise</string>
 </resources>

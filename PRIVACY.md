@@ -33,7 +33,8 @@ watch is sent with it.
 
 ## What's kept on your phone
 
-- Your settings and the languages you've downloaded.
+- Your settings and the languages you've downloaded. The optional daily reminder is set on the phone
+  itself.
 - **My phrases:** the captions you save, and your practice progress. They stay on the phone unless you
   share them.
 - **Recently heard:** the last 100 captions, so you can save one after swiping past it. This is only

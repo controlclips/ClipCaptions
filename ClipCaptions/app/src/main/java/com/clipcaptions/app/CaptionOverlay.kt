@@ -31,6 +31,9 @@ import kotlin.math.abs
  * works after a swipe: it saves the last thing heard. A sentence saved while it's still being spoken
  * (or before its other pieces arrive) is kept up to date until the whole of it is in.
  *
+ * With "Hide translations until I tap" on, captions show the words as spoken: the first tap shows the
+ * meaning, and the next one saves it. ☆ always saves.
+ *
  * The box remembers where you last dragged it, and uses the caption size chosen in the app.
  */
 class CaptionOverlay(
@@ -61,7 +64,10 @@ class CaptionOverlay(
     }
 
     // savedKey: the phrase in My phrases that this line is, if it's been saved.
-    private class Line(val id: Int, val original: String, val awaiting: Boolean, var translated: String?, var savedKey: Long? = null)
+    private class Line(val id: Int, val original: String, val awaiting: Boolean, var translated: String?, var savedKey: Long? = null) {
+        /** With translations hidden: you've tapped to see this one. */
+        var revealed = false
+    }
 
     private val windowManager: WindowManager = context.getSystemService(WindowManager::class.java)
     private val lines = ArrayList<Line>()
@@ -71,6 +77,7 @@ class CaptionOverlay(
     private var liveAwaiting = false
     private var liveTranslated: String? = null
     private var liveSavedKey: Long? = null
+    private var liveRevealed = false
 
     // Where each caption ends in the main text, to tell which one was tapped. The live sentence is LIVE.
     private val spots = ArrayList<Pair<Int, Int>>()
@@ -246,13 +253,53 @@ class CaptionOverlay(
 
     /** A tap on the box: saves the caption under the finger. */
     private fun tapped(rawX: Float, rawY: Float) {
-        if (inside(originalText, rawX, rawY)) return saveCurrent()
+        if (inside(originalText, rawX, rawY)) {
+            val newest = lines.lastOrNull()
+            when {
+                liveOriginal.isNotEmpty() -> if (!revealLive()) saveLive()
+                newest != null -> if (!reveal(newest)) saveLine(newest)
+            }
+            return
+        }
         if (!inside(mainText, rawX, rawY) || spots.isEmpty()) return
         val at = IntArray(2)
         mainText.getLocationOnScreen(at)
         val offset = mainText.getOffsetForPosition(rawX - at[0], rawY - at[1])
         val id = (spots.firstOrNull { offset <= it.first } ?: spots.last()).second
-        if (id == LIVE) saveLive() else lines.firstOrNull { it.id == id }?.let { saveLine(it) }
+        if (id == LIVE) {
+            if (!revealLive()) saveLive()
+        } else {
+            lines.firstOrNull { it.id == id }?.let { if (!reveal(it)) saveLine(it) }
+        }
+    }
+
+    // ---- "Hide translations until I tap" ----
+
+    private val guessing get() = prefs.getBoolean(PREF_GUESS, false)
+
+    /** Whether the line has a meaning to guess, or will have when its translation is ready. */
+    private fun isHidden(line: Line): Boolean {
+        if (line.revealed || !guessing) return false
+        val translated = line.translated ?: return line.awaiting
+        return HeardLog.real(line.original, translated) != null
+    }
+
+    private fun isLiveHidden() = guessing && !liveRevealed && liveAwaiting
+
+    /** Shows the line's meaning. False if it was already showing. */
+    private fun reveal(line: Line): Boolean {
+        if (!isHidden(line)) return false
+        line.revealed = true
+        render()
+        return true
+    }
+
+    /** The same for the sentence still being spoken: the rest of it then shows translated too. */
+    private fun revealLive(): Boolean {
+        if (!isLiveHidden()) return false
+        liveRevealed = true
+        render()
+        return true
     }
 
     private fun inside(view: View, rawX: Float, rawY: Float): Boolean {
@@ -327,6 +374,7 @@ class CaptionOverlay(
         }
         lines.clear()
         liveSavedKey = null
+        liveRevealed = false
         liveOriginal = ""
         liveAwaiting = false
         liveTranslated = null
@@ -384,6 +432,7 @@ class CaptionOverlay(
     fun setLive(original: String, awaitingTranslation: Boolean) {
         if (original.isEmpty()) {
             liveSavedKey = null
+            liveRevealed = false
             liveOriginal = ""
             liveAwaiting = false
             liveTranslated = null
@@ -406,6 +455,8 @@ class CaptionOverlay(
         val savedKey = liveSavedKey
         liveSavedKey = null
         val line = Line(nextId++, original, awaitingTranslation, null, savedKey)
+        line.revealed = liveRevealed
+        liveRevealed = false
         events.onHeard(line.id, original)
         lines.add(line)
         while (lines.size > 2) lines.removeAt(0)
@@ -432,8 +483,9 @@ class CaptionOverlay(
         val keepId = lines[at].id
         val savedKeys = lines.filter { it.id in ids }.mapNotNull { it.savedKey }
         val savedKey = savedKeys.firstOrNull()
+        val revealed = lines.any { it.id in ids && it.revealed }
         lines.removeAll { it.id in ids }
-        lines.add(at, Line(keepId, original, false, translated, savedKey))
+        lines.add(at, Line(keepId, original, false, translated, savedKey).also { it.revealed = revealed })
         events.onHeardMerged(ids, keepId, original, translated)
         render()
         // One sentence is one phrase, even if two pieces of it were saved.
@@ -450,11 +502,13 @@ class CaptionOverlay(
 
     /** The first few times, says that captions can be tapped. */
     private fun showTip() {
-        val times = prefs.getInt("tap_tips", 0)
+        val guess = guessing
+        val counter = if (guess) "guess_tips" else "tap_tips"
+        val times = prefs.getInt(counter, 0)
         if (times >= 3 || tipShown || hintText.visibility == View.VISIBLE) return
         tipShown = true
-        prefs.edit().putInt("tap_tips", times + 1).apply()
-        flashHint("Tip: tap a caption to save it.")
+        prefs.edit().putInt(counter, times + 1).apply()
+        flashHint(if (guess) "Tip: tap a caption to see what it means. Tap again to save it." else "Tip: tap a caption to save it.")
     }
 
     private fun render() {
@@ -464,7 +518,7 @@ class CaptionOverlay(
 
         // Words appear the moment they're heard; their translation replaces them when it's ready.
         lines.forEachIndexed { index, line ->
-            val shownText = line.translated ?: line.original
+            val shownText = line.translated?.takeUnless { isHidden(line) } ?: line.original
             if (text.isNotEmpty()) text.append('\n')
             val isNewest = index == lines.lastIndex && liveOriginal.isEmpty()
             if (line.savedKey != null) text.appendColored("★ ", amber)
@@ -473,7 +527,7 @@ class CaptionOverlay(
         }
 
         if (liveOriginal.isNotEmpty()) {
-            val liveText = liveTranslated ?: liveOriginal
+            val liveText = liveTranslated?.takeUnless { isLiveHidden() } ?: liveOriginal
             if (text.isNotEmpty()) text.append('\n')
             if (liveSavedKey != null) text.appendColored("★ ", amber)
             text.appendColored(liveText, dimWhite)
@@ -490,14 +544,18 @@ class CaptionOverlay(
         val isTranslated: Boolean
         if (liveOriginal.isNotEmpty()) {
             source = liveOriginal
-            isTranslated = liveTranslated != null
+            isTranslated = liveTranslated != null && !isLiveHidden()
         } else {
             val last = lines.lastOrNull()
             source = last?.original ?: ""
-            isTranslated = last?.translated != null
+            isTranslated = last?.translated != null && !isHidden(last)
         }
+        val newest = lines.lastOrNull()
         if (isTranslated && source.isNotEmpty()) {
             originalText.text = source
+            originalText.visibility = View.VISIBLE
+        } else if (liveOriginal.isEmpty() && newest?.translated != null && isHidden(newest)) {
+            originalText.text = "Tap to see the meaning"
             originalText.visibility = View.VISIBLE
         } else {
             originalText.visibility = View.GONE
@@ -510,15 +568,18 @@ class CaptionOverlay(
         setSpan(ForegroundColorSpan(color), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
     }
 
-    private companion object {
+    companion object {
+        /** The "Hide translations until I tap" setting. */
+        const val PREF_GUESS = "guess_first"
+
         /** Stands for the sentence still being spoken, which has no id yet. */
-        const val LIVE = -1
+        private const val LIVE = -1
 
         /** Anything held longer than this isn't a tap. */
-        const val TAP_MS = 400L
+        private const val TAP_MS = 400L
 
         /** Fewer letters than this isn't worth keeping when you swipe away. */
-        const val MIN_HEARD = 8
+        private const val MIN_HEARD = 8
     }
 }
 

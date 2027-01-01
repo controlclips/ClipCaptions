@@ -2,10 +2,12 @@ package com.clipcaptions.app
 
 import android.Manifest
 import android.app.Activity
+import android.app.StatusBarManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.projection.MediaProjectionConfig
 import android.media.projection.MediaProjectionManager
+import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -14,11 +16,13 @@ import android.view.View
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
+import android.widget.CompoundButton
 import android.widget.ProgressBar
 import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.Spinner
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -45,6 +49,9 @@ class MainActivity : AppCompatActivity() {
     companion object {
         /** A Whisper language code (such as "es") to add to the languages you watch, from the caption box. */
         const val EXTRA_ADD_LANGUAGE = "addLanguage"
+
+        /** Start captions straight away, from the Quick Settings button. */
+        const val EXTRA_START = "start"
     }
 
     // A language to add once the phone's languages are known, and whether to open the language list then.
@@ -99,6 +106,10 @@ class MainActivity : AppCompatActivity() {
     private var pendingLaunch: Launch? = null
     private var googleSupport: GoogleSpeech.Support? = null
 
+    // Started from Quick Settings: go back to the app you were in afterwards.
+    private var fromTile = false
+    private var pendingStart = false
+
     private val permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         if (hasAudioPermission()) {
             when {
@@ -135,6 +146,37 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         takeAddRequest(intent)
+        takeStartRequest(intent)
+    }
+
+    /** The Quick Settings button opens the app to start captions. */
+    private fun takeStartRequest(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_START, false) != true) return
+        intent.removeExtra(EXTRA_START)
+        if (CaptionService.isRunning || busy || !SetupActivity.isDone(this)) return
+        fromTile = true
+        // Until the phone's recogniser has been checked, it isn't known which way of listening to use.
+        if (googleSupport == null) pendingStart = true else startCaptions()
+    }
+
+    /** Offers to put the button in Quick Settings. Android 13 can ask; before that it's added by hand. */
+    private fun addTile() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            getSystemService(StatusBarManager::class.java).requestAddTileService(
+                CaptionTile.component(this),
+                getString(R.string.tile_label),
+                Icon.createWithResource(this, R.drawable.ic_stat_caption),
+                mainExecutor,
+            ) { showTileButton() }
+        } else {
+            setStatus("Swipe down twice, tap the pencil (or Edit), then drag “${getString(R.string.tile_label)}” into your buttons.")
+            Toast.makeText(this, "Swipe down twice, tap Edit, then drag in “${getString(R.string.tile_label)}”.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun showTileButton() {
+        val added = getSharedPreferences("settings", MODE_PRIVATE).getBoolean("tile_added", false)
+        findViewById<View>(R.id.tileRow).visibility = if (added) View.GONE else View.VISIBLE
     }
 
     /** "Tap to add Spanish" in the caption box opens the app with that language. */
@@ -322,6 +364,7 @@ class MainActivity : AppCompatActivity() {
         sizeGroup.addOnButtonCheckedListener { _, _, isChecked -> if (isChecked) save() }
 
         startButton.setOnClickListener {
+            fromTile = false
             if (CaptionService.isRunning) stopCaptions() else startCaptions()
         }
 
@@ -329,12 +372,22 @@ class MainActivity : AppCompatActivity() {
         if (savedInstanceState == null && !SetupActivity.isDone(this)) {
             setupLauncher.launch(Intent(this, SetupActivity::class.java))
         }
-        if (savedInstanceState == null) takeAddRequest(intent)
+        if (savedInstanceState == null) {
+            takeAddRequest(intent)
+            takeStartRequest(intent)
+        }
+        findViewById<View>(R.id.tileRow).setOnClickListener { addTile() }
+        findViewById<CompoundButton>(R.id.guessSwitch).apply {
+            isChecked = prefs.getBoolean(CaptionOverlay.PREF_GUESS, false)
+            // The caption box reads this as it draws, so it can be changed while captions are on.
+            setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean(CaptionOverlay.PREF_GUESS, on).apply() }
+        }
     }
 
     override fun onResume() {
         super.onResume()
         refreshUi()
+        showTileButton()
         if (!busy) setStatus(if (CaptionService.isRunning) runningMessage() else describeChoice())
         if (Diagnostics.takeStoppedForBattery(this)) {
             CaptionService.isRunning = false
@@ -534,6 +587,10 @@ class MainActivity : AppCompatActivity() {
             if (pendingChoose) {
                 pendingChoose = false
                 openLanguageList()
+            }
+            if (pendingStart) {
+                pendingStart = false
+                if (!busy && !CaptionService.isRunning) startCaptions()
             }
         }
     }
@@ -1035,9 +1092,12 @@ class MainActivity : AppCompatActivity() {
         refreshUi()
         setStatus(runningMessage())
         // After sharing a single app, Android has already opened it. After sharing the whole screen,
-        // the user is back here, so open TikTok for them.
+        // the user is back here, so open TikTok for them (or the app they came from).
         window.decorView.postDelayed({
-            if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) openTikTok()
+            if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) {
+                if (!fromTile || !moveTaskToBack(true)) openTikTok()
+            }
+            fromTile = false
         }, 700L)
     }
 

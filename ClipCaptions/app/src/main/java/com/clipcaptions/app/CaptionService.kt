@@ -267,6 +267,7 @@ class CaptionService : Service() {
         mp.registerCallback(projectionCallback, main)
         projection = mp
         isRunning = true
+        CaptionTile.refresh(this)
         targetCode = command.getStringExtra(EXTRA_TARGET) ?: "en"
         spotterPath = command.getStringExtra(EXTRA_SPOTTER_MODEL)
         spotterVad = command.getStringExtra(EXTRA_SPOTTER_VAD)
@@ -350,6 +351,7 @@ class CaptionService : Service() {
     override fun onDestroy() {
         keepRunning = false
         isRunning = false
+        CaptionTile.refresh(this)
         saveSpeed()
         audioManager?.unregisterAudioPlaybackCallback(playbackCallback)
         audioManager = null

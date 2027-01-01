@@ -1,5 +1,6 @@
 package com.clipcaptions.app
 
+import java.time.LocalDateTime
 import kotlin.random.Random
 
 /** The ways to practise saved phrases. */
@@ -80,6 +81,21 @@ object Learn {
         LearnMode.GAP -> words(phrase.first).size >= 3 && differentFrom("", otherWords) >= 4
         LearnMode.BUILD -> canBuild(phrase.first)
     }
+
+    /** The next time the clock reads [minutes] past midnight, always later than [now]. */
+    fun nextReminder(now: LocalDateTime, minutes: Int): LocalDateTime {
+        val today = now.toLocalDate().atTime(minutes / 60, minutes % 60)
+        return if (today.isAfter(now)) today else today.plusDays(1)
+    }
+
+    /** What the daily reminder says, or null if there's nothing worth saying. */
+    fun reminderText(due: Int, streak: Streak): String? = when {
+        streak.today > 0 || due == 0 -> null // Already practised today, or nothing is ready.
+        streak.days > 1 -> "${phrases(due)} ready. Keep your ${streak.days}-day streak going."
+        else -> "${phrases(due)} ready to practise."
+    }
+
+    private fun phrases(n: Int) = if (n == 1) "1 phrase" else "$n phrases"
 
     data class Streak(val days: Int, val lastDay: Long, val today: Int)
 

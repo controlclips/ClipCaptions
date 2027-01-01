@@ -33,6 +33,13 @@ fun main() {
     s = Learn.practised(s, 101); check("next day adds one", s == Learn.Streak(2, 101, 1), s)
     check("still alive the day after", Learn.current(s, 102) == Learn.Streak(2, 101, 0)); check("lost after a missed day", Learn.current(s, 103).days == 0)
     check("starts again", Learn.practised(s, 105).days == 1)
+    // Reminder
+    val six = java.time.LocalDateTime.of(2027, 1, 31, 18, 0)
+    check("later today", Learn.nextReminder(six, 18 * 60 + 30) == java.time.LocalDateTime.of(2027, 1, 31, 18, 30))
+    check("exactly now means tomorrow", Learn.nextReminder(six, 18 * 60) == java.time.LocalDateTime.of(2027, 2, 1, 18, 0))
+    check("says what's ready", Learn.reminderText(1, Learn.Streak(0, 0, 0)) == "1 phrase ready to practise.")
+    check("mentions a streak", Learn.reminderText(8, Learn.Streak(4, 9, 0)) == "8 phrases ready. Keep your 4-day streak going.")
+    check("quiet when done or empty", Learn.reminderText(8, Learn.Streak(4, 9, 3)) == null && Learn.reminderText(0, Learn.Streak(4, 9, 0)) == null)
     // Heard log
     HeardLog.newSession()
     HeardLog.add(1, "Compré pan", "es", "en", 1); HeardLog.add(2, "en la tienda", "es", "en", 2); HeardLog.add(3, "Adiós", "es", "en", 3)

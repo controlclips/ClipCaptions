@@ -7,6 +7,8 @@ Clip Captions shows what people say in TikTok, Reels, Shorts and other videos as
 • Swipe to the next video and the captions clear.
 • Tap a caption to save it, even after you've swiped on.
 • Practise what you save: flashcards, quiz, listening, missing word, word order and say it aloud.
+• Guess first: hide translations until you tap.
+• Start captions from Quick Settings.
 • Saves battery: it pauses when nothing is playing.
 • Good offline translation: Mozilla's translator, the one built into Firefox, running on your phone.
 • Free, and nothing is recorded or uploaded. Speech recognition and translation run on your phone.

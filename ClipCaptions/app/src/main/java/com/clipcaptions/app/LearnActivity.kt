@@ -1,15 +1,21 @@
 package com.clipcaptions.app
 
+import android.Manifest
 import android.app.AlertDialog
+import android.app.TimePickerDialog
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
+import android.text.format.DateFormat
 import android.util.TypedValue
 import android.view.View
+import android.widget.CompoundButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
@@ -21,6 +27,13 @@ class LearnActivity : AppCompatActivity() {
     private lateinit var languages: ChipGroup
     private lateinit var modes: LinearLayout
     private lateinit var starters: View
+
+    private lateinit var reminder: CompoundButton
+    private lateinit var reminderTime: TextView
+
+    private val notifyPermission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        if (Reminder.canNotify(this)) turnOnReminder() else notAllowed()
+    }
 
     /** Only practise this language; null for all of them. */
     private var language: String? = null
@@ -49,6 +62,12 @@ class LearnActivity : AppCompatActivity() {
         starters = findViewById(R.id.starters)
         language = savedInstanceState?.getString("language")
         starters.setOnClickListener { chooseStarters() }
+        reminder = findViewById(R.id.reminderSwitch)
+        reminderTime = findViewById(R.id.reminderTime)
+        findViewById<View>(R.id.reminderRow).setOnClickListener { if (reminder.isChecked) chooseTime() else reminder.isChecked = true }
+        showReminder()
+        // A notification left over from today's reminder has done its job.
+        Reminder.dismiss(this)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -79,6 +98,60 @@ class LearnActivity : AppCompatActivity() {
         for (m in all) modes.addView(row(m))
         val target = getSharedPreferences("settings", MODE_PRIVATE).getString("target", Starters.TARGET)
         starters.visibility = if (target == Starters.TARGET) View.VISIBLE else View.GONE
+    }
+
+    // ---- Daily reminder ----
+
+    private fun showReminder() {
+        reminder.setOnCheckedChangeListener(null)
+        // Switched off in Android's settings counts as off.
+        reminder.isChecked = Reminder.isOn(this) && Reminder.canNotify(this)
+        reminder.setOnCheckedChangeListener { _, on -> if (on) askThenTurnOn() else setReminder(false) }
+        reminderTime.text = if (reminder.isChecked) "Every day at ${clock(Reminder.time(this))}. Tap to change." else getString(R.string.reminder_about)
+    }
+
+    private fun clock(minutes: Int): String = DateFormat.getTimeFormat(this).format(
+        java.util.Calendar.getInstance().apply {
+            set(java.util.Calendar.HOUR_OF_DAY, minutes / 60)
+            set(java.util.Calendar.MINUTE, minutes % 60)
+        }.time,
+    )
+
+    private fun askThenTurnOn() {
+        when {
+            Reminder.canNotify(this) -> turnOnReminder()
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> notifyPermission.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
+            else -> notAllowed()
+        }
+    }
+
+    private fun turnOnReminder() {
+        setReminder(true)
+        chooseTime()
+    }
+
+    private fun setReminder(on: Boolean) {
+        Reminder.set(this, on)
+        showReminder()
+    }
+
+    private fun notAllowed() {
+        setReminder(false)
+        Toast.makeText(this, "Turn on notifications for Clip Captions in your phone's settings first.", Toast.LENGTH_LONG).show()
+    }
+
+    private fun chooseTime() {
+        val now = Reminder.time(this)
+        TimePickerDialog(
+            this,
+            { _, hour, minute ->
+                Reminder.set(this, true, hour * 60 + minute)
+                showReminder()
+            },
+            now / 60,
+            now % 60,
+            DateFormat.is24HourFormat(this),
+        ).show()
     }
 
     private fun days(n: Int) = if (n == 1) "1 day" else "$n days"
