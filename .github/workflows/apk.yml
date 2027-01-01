@@ -18,7 +18,7 @@ jobs:
       - name: Download the test build's APK
         env:
           GH_TOKEN: ${{ github.token }}
-          RUN: "52809570933" # Clip Captions 6.8, branch v6.7
+          RUN: "53178213477" # Clip Captions 6.9, branch v6.7
         run: |
           gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --name ClipCaptions-apk --dir apk
           ls -l apk
